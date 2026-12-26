@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>เพิ่มบุคลากร</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #f5f5f5; }
+    header { background: #1f3a5f; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 24px; }
+    main { display: flex; gap: 24px; padding: 24px; }
+    .box { flex: 1; background: white; padding: 16px; border: 1px solid #ddd; }
+    label { display: block; margin-bottom: 12px; }
+    input, select { display: block; width: 100%; padding: 6px; margin-top: 4px; box-sizing: border-box; }
+    button { padding: 8px 20px; background: #1f3a5f; color: white; border: 0; cursor: pointer; }
+    #errorList { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>เพิ่มบุคลากร</h1>
+    <div>
+      <span id="userInfo"></span>
+      <button type="button" onclick="logout()" style="background: #b91c1c; margin-left: 8px;">ออกจากระบบ</button>
+    </div>
+  </header>
+  <p><a href="/">← กลับหน้าบุคลากร</a></p>
+  <main>
+    <div class="box">
+      <form id="userForm">
+        <label>ชื่อ-สกุล <input id="full_name"></label>
+        <label>อีเมล <input id="email" type="email"></label>
+        <label>รหัสผ่าน <input id="password" type="password"></label>
+        <label>บทบาท
+          <select id="role">
+            <option value="evaluatee">ผู้รับการประเมิน (evaluatee)</option>
+            <option value="evaluator">ผู้ประเมิน (evaluator)</option>
+            <option value="admin">ผู้ดูแลระบบ (admin)</option>
+          </select>
+        </label>
+        <label>แผนก
+          <select id="department_id"></select>
+        </label>
+        <label>วิทยฐานะ
+          <select id="academic_rank_id"></select>
+        </label>
+        <button type="submit" id="saveBtn">บันทึก</button>
+        <button type="button" id="cancelBtn" onclick="cancelEdit()" style="display: none;">ยกเลิก</button>
+      </form>
+      <p id="msg"></p>
+      <ul id="errorList"></ul>
+    </div>
+    <div class="box">
+      <h2>บุคลากรทั้งหมด</h2>
+      <ul id="userList"></ul>
+    </div>
+  </main>
+
+  <script>
+const token = localStorage.getItem('token');
+const fullName = localStorage.getItem('full_name');
+if (!token) {
+  location.href = '/login.html';
+}
+if (fullName) {
+  document.getElementById('userInfo').textContent = fullName;
+}
+
+function logout() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('full_name');
+  location.href = '/login.html';
+}
+    let editId = null;
+
+    async function loadDropdowns() {
+      const depRes = await fetch('/api/departments');
+      const depJson = await depRes.json();
+      let depHtml = '<option value="">-- ไม่ระบุแผนก --</option>';
+      for (const d of depJson.data) {
+        depHtml += `<option value="${d.id}">${d.name}</option>`;
+      }
+      document.getElementById('department_id').innerHTML = depHtml;
+
+      const rankRes = await fetch('/api/academic-ranks');
+      const rankJson = await rankRes.json();
+      let rankHtml = '<option value="">-- ไม่ระบุวิทยฐานะ --</option>';
+      for (const r of rankJson.data) {
+        rankHtml += `<option value="${r.id}">${r.name}</option>`;
+      }
+      document.getElementById('academic_rank_id').innerHTML = rankHtml;
+    }
+
+    async function showUsers() {
+      const res = await fetch('/api/users');
+      const json = await res.json();
+      const list = document.getElementById('userList');
+      list.innerHTML = '';
+
+      for (const u of json.data) {
+        const li = document.createElement('li');
+        li.textContent = `${u.full_name} (${u.role}) `;
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.textContent = 'แก้ไข';
+        editBtn.onclick = () => startEdit(u.id);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = 'ลบ';
+        delBtn.onclick = () => deleteUser(u.id, u.full_name);
+
+        li.appendChild(editBtn);
+        li.appendChild(document.createTextNode(' '));
+        li.appendChild(delBtn);
+        list.appendChild(li);
+      }
+    }
+
+    async function startEdit(id) {
+      const res = await fetch('/api/users/' + id);
+      const json = await res.json();
+      const u = json.data;
+
+      editId = id;
+      document.getElementById('full_name').value = u.full_name;
+      document.getElementById('email').value = u.email;
+      document.getElementById('role').value = u.role;
+      document.getElementById('department_id').value = u.department_id || '';
+      document.getElementById('academic_rank_id').value = u.academic_rank_id || '';
+
+      document.getElementById('password').value = '';
+      document.getElementById('password').disabled = true;
+
+      document.getElementById('saveBtn').innerHTML = 'บันทึกการแก้ไข';
+      document.getElementById('cancelBtn').style.display = 'inline';
+    }
+
+    function cancelEdit() {
+      editId = null;
+      document.getElementById('userForm').reset();
+      document.getElementById('password').disabled = false;
+      document.getElementById('saveBtn').innerHTML = 'บันทึก';
+      document.getElementById('cancelBtn').style.display = 'none';
+    }
+
+    async function saveUser(event) {
+      event.preventDefault();
+
+      const body = {
+        full_name: document.getElementById('full_name').value,
+        email: document.getElementById('email').value,
+        role: document.getElementById('role').value,
+        department_id: document.getElementById('department_id').value || null,
+        academic_rank_id: document.getElementById('academic_rank_id').value || null
+      };
+
+      let url = '/api/users';
+      let method = 'POST';
+      if (editId !== null) {
+        url = '/api/users/' + editId;
+        method = 'PUT';
+      } else {
+        body.password = document.getElementById('password').value;
+      }
+
+      const res = await fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+
+      const json = await res.json();
+
+      document.getElementById('msg').innerHTML = res.status + ' ' + json.message;
+
+      let html = '';
+      if (res.status === 400) {
+        for (const e of json.data) {
+          html += '<li>' + e + '</li>';
+        }
+      }
+      document.getElementById('errorList').innerHTML = html;
+
+      if (res.status === 201 || res.status === 200) {
+        cancelEdit();
+        showUsers();
+      }
+    }
+
+    async function deleteUser(id, name) {
+      if (!confirm('ลบบุคลากร ' + name + ' ใช่ไหม')) {
+        return;
+      }
+      const res = await fetch('/api/users/' + id, {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+
+      const json = await res.json();
+      document.getElementById('msg').innerHTML = res.status + ' ' + json.message;
+      document.getElementById('errorList').innerHTML = '';
+      if (res.status === 200) {
+        showUsers();
+      }
+    }
+
+    document.getElementById('userForm').addEventListener('submit', saveUser);
+    loadDropdowns().then(showUsers);
+  </script>
+</body>
+</html>

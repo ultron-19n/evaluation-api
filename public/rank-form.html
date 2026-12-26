@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>เพิ่มวิทยฐานะ</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #f5f5f5; }
+    header { background: #1f3a5f; color: white; padding: 16px 24px; }
+    header h1 { margin: 0; font-size: 24px; }
+    main { display: flex; gap: 24px; padding: 24px; }
+    .box { flex: 1; background: white; padding: 16px; border: 1px solid #ddd; }
+    label { display: block; margin-bottom: 12px; }
+    input, select { display: block; width: 100%; padding: 6px; margin-top: 4px; box-sizing: border-box; }
+    button { padding: 8px 20px; background: #1f3a5f; color: white; border: 0; cursor: pointer; }
+    #errorList { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <header><h1>เพิ่มวิทยฐานะ</h1>
+    <a href="/" style="color: #cfe0f5;">← กลับหน้าบุคลากร</a>
+    <p><span id="who"></span> <button onclick="logout()">ออกจากระบบ</button></p>
+  </header>
+
+  <main>
+    <div class="box">
+      <form id="rankForm">
+        <label>ชื่อวิทยฐานะ <input id="name"></label>
+        <label>ลำดับ <input id="sort_order" type="number"></label>
+        <button type="submit" id="saveBtn">บันทึก</button>
+        <button type="button" id="cancelBtn" onclick="cancelEdit()" style="display: none;">ยกเลิก</button>
+      </form>
+      <p id="msg"></p>
+      <ul id="errorList"></ul>
+    </div>
+    <div class="box">
+      <h2>วิทยฐานะทั้งหมด</h2>
+      <ul id="rankList"></ul>
+    </div>
+  </main>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) {
+      location.href = '/login.html';
+    }
+    // หน้านี้สำหรับ admin เท่านั้น บทบาทอื่นให้ไปหน้าข้อมูลของตัวเอง
+    if (localStorage.getItem('role') !== 'admin') {
+      location.href = '/me.html';
+    }
+    document.getElementById('who').innerHTML = localStorage.getItem('full_name');
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('full_name');
+      localStorage.removeItem('role');
+      location.href = '/login.html';
+    }
+
+    let editId = null;
+    let ranksCache = [];
+
+    async function showRanks() {
+      const res = await fetch('/api/academic-ranks');
+      const json = await res.json();
+      ranksCache = json.data;
+      let html = '';
+      for (const r of json.data) {
+        html = html + '<li>' + r.sort_order + '. ' + r.name +
+          ' <button type="button" onclick="startEditById(' + r.id + ')">แก้ไข</button>' +
+          ' <button type="button" onclick="deleteRankById(' + r.id + ')">ลบ</button></li>';
+      }
+      document.getElementById('rankList').innerHTML = html;
+    }
+
+    function startEditById(id) {
+      const r = ranksCache.find(item => item.id === id);
+      if (!r) return;
+      startEdit(r.id, r.name.trim(), r.sort_order);
+    }
+
+    function deleteRankById(id) {
+      const r = ranksCache.find(item => item.id === id);
+      if (!r) return;
+      deleteRank(r.id, r.name.trim());
+    }
+
+    function startEdit(id, name, sort_order) {
+      editId = id;
+      document.getElementById('name').value = name;
+      document.getElementById('sort_order').value = sort_order;
+      document.getElementById('saveBtn').innerHTML = 'บันทึกการแก้ไข';
+      document.getElementById('cancelBtn').style.display = 'inline';
+    }
+
+    function cancelEdit() {
+      editId = null;
+      document.getElementById('rankForm').reset();
+      document.getElementById('saveBtn').innerHTML = 'บันทึก';
+      document.getElementById('cancelBtn').style.display = 'none';
+    }
+
+    async function saveRank(event) {
+      event.preventDefault();
+      const body = {
+        name: document.getElementById('name').value,
+        sort_order: document.getElementById('sort_order').value
+      };
+      let url = '/api/academic-ranks';
+      let method = 'POST';
+      if (editId) {
+        url = '/api/academic-ranks/' + editId;
+        method = 'PUT';
+      }
+      const res = await fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      document.getElementById('msg').innerHTML = res.status + ' ' + json.message;
+      let html = '';
+      if (res.status === 400) {
+        for (const e of json.data) {
+          html = html + '<li>' + e + '</li>';
+        }
+      }
+      document.getElementById('errorList').innerHTML = html;
+      if (res.status === 201 || res.status === 200) {
+        cancelEdit();
+        showRanks();
+      }
+    }
+
+    async function deleteRank(id, name) {
+      if (!confirm('ลบวิทยฐานะ ' + name + ' ใช่ไหม')) {
+        return;
+      }
+      const res = await fetch('/api/academic-ranks/' + id, {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const json = await res.json();
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      document.getElementById('msg').innerHTML = res.status + ' ' + json.message;
+      document.getElementById('errorList').innerHTML = '';
+      if (res.status === 200) {
+        showRanks();
+      }
+    }
+
+    document.getElementById('rankForm').addEventListener('submit', saveRank);
+    showRanks();
+  </script>
+</body>
+</html>

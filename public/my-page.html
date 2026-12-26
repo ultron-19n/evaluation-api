@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ระบบประเมินบุคลากร</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-color: #f4f6f9;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #2c3e50;
+      color: white;
+      padding: 15px 20px;
+      border-radius: 8px;
+    }
+    #msg {
+      background-color: #e8f4fd;
+      border: 1px solid #b6d4fe;
+      color: #084298;
+      padding: 12px 20px;
+      margin: 15px 0;
+      border-radius: 8px;
+    }
+    .container {
+      display: flex;
+      gap: 20px;
+    }
+    .box {
+      flex: 1;
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    footer {
+      text-align: center;
+      margin-top: 20px;
+      padding: 15px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ส่วนที่ 1: หัวเว็บ -->
+  <header>
+    <div><strong>ระบบประเมินบุคลากร</strong></div>
+    <div>นายพลภัทร รัตนาธาร (เลขที่ 23)</div>
+  </header>
+
+  <!-- ส่วนที่ 2: กล่องข้อความ -->
+  <div id="msg">ข้อความจาก API</div>
+
+  <!-- ส่วนที่ 3 และ 4: กล่องแผนก และ กล่องบุคลากร วางคู่กัน -->
+  <div class="container">
+    <div class="box">
+      <h3>แผนกในวิทยาลัย</h3>
+      <ul id="deptList"></ul>
+    </div>
+    <div class="box">
+      <h3>บุคลากร</h3>
+      <ul id="userList"></ul>
+    </div>
+  </div>
+
+  <!-- ส่วนที่ 5: ท้ายเว็บ -->
+  <footer>วิชา Back-End 31901-2005</footer>
+
+  <script>
+    async function showDepartments() {
+      const res = await fetch('/api/departments');
+      const json = await res.json();
+      document.getElementById('msg').innerHTML = json.message;
+
+      let html = '';
+      for (const d of json.data) {
+        html = html + '<li>' + d.id + '. ' + d.name + '</li>';
+      }
+      document.getElementById('deptList').innerHTML = html;
+    }
+
+    async function showUsers() {
+      const res = await fetch('/api/users');
+      const json = await res.json();
+
+      let html = '';
+      for (const u of json.data) {
+        html = html + '<li>' + u.full_name + ' แผนก ' + u.department + '</li>';
+      }
+      document.getElementById('userList').innerHTML = html;
+    }
+
+    showDepartments();
+    showUsers();
+  </script>
+</body>
+</html>

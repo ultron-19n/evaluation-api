@@ -1,12 +1,21 @@
+require('dotenv').config();
 const express = require('express');
-const evaluateeRouter = require('./routes/evaluatees');
+const departmentRouter = require('./routes/departments');
+const userRouter = require('./routes/users');
+const academicRankRouter = require('./routes/academicRanks');
+const authRouter = require('./routes/auth');
 
 const app = express();
+app.use(express.json());
 app.use(express.static('public'));
 
-// URL ไหนขึ้นต้นด้วย /api/evaluatees ส่งต่อให้ไฟล์ routes/evaluatees.js จัดการ
-app.use('/api/evaluatees', evaluateeRouter);
+app.use('/api/departments', departmentRouter);
+app.use('/api/users', userRouter);
+app.use('/api/academic-ranks', academicRankRouter);
+app.use('/api/evaluatees', userRouter);
+app.use('/api/auth', authRouter);
 
-app.listen(3000, () => {
-  console.log('เซิร์ฟเวอร์ทำงานที่ http://localhost:3000');
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log('เซิร์ฟเวอร์ทำงานที่พอร์ต ' + PORT);
 });
